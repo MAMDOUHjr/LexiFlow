@@ -1,0 +1,1874 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LexiFlow — Smart Dictionary</title>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0a0f;
+      --surface: rgba(255,255,255,0.04);
+      --border: rgba(255,255,255,0.08);
+      --border-hover: rgba(255,255,255,0.15);
+      --text: #e8e8f0;
+      --muted: rgba(255,255,255,0.35);
+      --dim: rgba(255,255,255,0.15);
+      --accent: #a78bfa;
+      --accent-dim: rgba(167,139,250,0.15);
+      --accent-border: rgba(167,139,250,0.3);
+    }
+
+    html, body { height: 100%; }
+
+    body {
+      font-family: 'Sora', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* ── PAGES ── */
+    .page { display: none; flex-direction: column; min-height: 100vh; }
+    .page.active { display: flex; }
+
+    /* ── HEADER ── */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 40px;
+      border-bottom: 0.5px solid var(--border);
+      position: sticky;
+      top: 0;
+      background: rgba(10,10,15,0.95);
+      backdrop-filter: blur(12px);
+      z-index: 10;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+    }
+
+    .logo img {
+      height: 100px;
+      width: auto;
+      object-fit: contain;
+    }
+
+    .logo-fallback {
+      font-family: 'Space Mono', monospace;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 4px;
+      color: var(--accent);
+    }
+    .logo-fallback span { color: var(--text); }
+
+    .header-right { display: flex; align-items: center; gap: 12px; }
+
+    .ai-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      background: var(--accent-dim);
+      color: var(--accent);
+      border: 0.5px solid var(--accent-border);
+      border-radius: 6px;
+      padding: 4px 10px;
+      letter-spacing: 1px;
+    }
+
+    .quiz-nav-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      background: transparent;
+      border: 0.5px solid var(--border);
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 7px 14px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .quiz-nav-btn:hover {
+      border-color: var(--accent-border);
+      color: var(--accent);
+      background: var(--accent-dim);
+    }
+    .quiz-nav-btn.active {
+      border-color: var(--accent-border);
+      color: var(--accent);
+      background: var(--accent-dim);
+    }
+
+    /* ── MAIN LAYOUT ── */
+    .main {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      flex: 1;
+      min-height: calc(100vh - 65px);
+    }
+
+    /* ── LEFT PANEL ── */
+    .left-panel {
+      padding: 40px;
+      border-right: 0.5px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    .panel-label {
+      font-size: 10px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .search-row { display: flex; gap: 10px; }
+
+    .search-input {
+      flex: 1;
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 16px;
+      font-family: 'Sora', sans-serif;
+      font-size: 15px;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .search-input::placeholder { color: var(--dim); }
+    .search-input:focus { border-color: var(--accent-border); background: rgba(255,255,255,0.06); }
+
+    .search-btn {
+      background: var(--accent);
+      border: none;
+      border-radius: 10px;
+      padding: 13px 20px;
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      color: #0a0a0f;
+      cursor: pointer;
+      letter-spacing: 1px;
+      transition: background 0.2s, transform 0.1s;
+      white-space: nowrap;
+    }
+    .search-btn:hover { background: #c4b5fd; }
+    .search-btn:active { transform: scale(0.97); }
+    .search-btn:disabled { background: rgba(167,139,250,0.3); color: rgba(255,255,255,0.3); cursor: default; }
+
+    /* ── DEFINITION CARD ── */
+    .def-card {
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-height: 200px;
+      transition: border-color 0.3s;
+    }
+    .def-card.loaded { border-color: var(--accent-border); }
+
+    .word-title {
+      font-family: 'Space Mono', monospace;
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--accent);
+      line-height: 1.2;
+    }
+    .word-title.placeholder { color: var(--dim); font-size: 20px; }
+
+    .pos-tag {
+      display: inline-block;
+      font-size: 10px;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      background: var(--accent-dim);
+      color: var(--accent);
+      border-radius: 5px;
+      padding: 3px 9px;
+      margin-right: 6px;
+    }
+
+    .def-body {
+      font-size: 14px;
+      line-height: 1.8;
+      color: rgba(255,255,255,0.75);
+    }
+
+    .def-example {
+      font-size: 13px;
+      font-style: italic;
+      color: var(--muted);
+      border-left: 2px solid var(--accent-border);
+      padding-left: 14px;
+      line-height: 1.7;
+    }
+
+    .def-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 4px;
+    }
+
+    .cat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-weight: 400;
+      transition: all 0.3s;
+    }
+
+    .cat-dot { width: 7px; height: 7px; border-radius: 50%; }
+
+    .new-badge {
+      font-size: 9px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      background: rgba(251,191,36,0.12);
+      color: #fbbf24;
+      border: 0.5px solid rgba(251,191,36,0.25);
+      border-radius: 4px;
+      padding: 2px 6px;
+    }
+
+    .source-label { font-size: 10px; color: var(--dim); letter-spacing: 1px; }
+
+    /* Loading */
+    .thinking-dots {
+      display: flex; gap: 5px; align-items: center; padding: 8px 0;
+    }
+    .thinking-dots span {
+      width: 6px; height: 6px;
+      background: var(--accent);
+      border-radius: 50%;
+      animation: dot-bounce 1.2s infinite;
+      opacity: 0.5;
+    }
+    .thinking-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .thinking-dots span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes dot-bounce {
+      0%,80%,100% { transform: translateY(0); opacity: 0.5; }
+      40% { transform: translateY(-6px); opacity: 1; }
+    }
+
+    /* ── CHIPS ── */
+    .chips-wrap { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 4px; }
+
+    .chip {
+      font-size: 12px;
+      padding: 5px 12px;
+      border-radius: 20px;
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: 'Space Mono', monospace;
+    }
+    .chip:hover { background: var(--accent-dim); color: var(--accent); border-color: var(--accent-border); }
+
+    /* ── RIGHT PANEL ── */
+    .right-panel {
+      padding: 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    .ranking-list { display: flex; flex-direction: column; gap: 8px; }
+
+    .rank-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 16px;
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: 10px;
+      transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+      position: relative;
+      overflow: hidden;
+    }
+    .rank-row.top { border-color: var(--accent-border); background: var(--accent-dim); }
+    .rank-row.new-cat {
+      border-color: rgba(251,191,36,0.3);
+      background: rgba(251,191,36,0.05);
+      animation: newCatPop 0.5s cubic-bezier(0.34,1.56,0.64,1);
+    }
+    @keyframes newCatPop {
+      0% { transform: scale(0.9); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .rank-num {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--dim);
+      width: 20px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+    .rank-num.gold { color: #fbbf24; }
+    .rank-icon { font-size: 16px; width: 22px; text-align: center; flex-shrink: 0; }
+    .rank-name { flex: 1; font-size: 14px; color: rgba(255,255,255,0.85); font-weight: 400; }
+    .rank-bar-wrap {
+      width: 80px; height: 4px;
+      background: rgba(255,255,255,0.07);
+      border-radius: 2px; overflow: hidden; flex-shrink: 0;
+    }
+    .rank-bar { height: 100%; border-radius: 2px; transition: width 0.6s ease; }
+    .rank-score {
+      font-family: 'Space Mono', monospace;
+      font-size: 13px; font-weight: 700;
+      color: var(--dim); width: 22px; text-align: right; flex-shrink: 0;
+    }
+    .rank-score.has-score { color: var(--accent); }
+
+    /* ── STATS ── */
+    .stats-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: auto;
+      padding-top: 20px;
+      border-top: 0.5px solid var(--border);
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .stat-label {
+      font-size: 10px; letter-spacing: 1.5px;
+      text-transform: uppercase; color: var(--muted); margin-bottom: 6px;
+    }
+    .stat-value {
+      font-family: 'Space Mono', monospace;
+      font-size: 26px; font-weight: 700; color: var(--accent);
+    }
+
+    /* ── ANIMATIONS ── */
+    .fade-in { animation: fadeUp 0.35s ease forwards; }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── FOOTER ── */
+    footer {
+      padding: 16px 40px;
+      border-top: 0.5px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .footer-text { font-size: 11px; color: var(--dim); }
+    .live-dot {
+      width: 6px; height: 6px;
+      background: #4ade80;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 6px;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1}50%{opacity:0.3} }
+
+    /* ════════════════════════════════════════
+       QUIZ PAGE
+    ════════════════════════════════════════ */
+    .quiz-page { background: var(--bg); }
+
+    .quiz-container {
+      flex: 1;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 40px 24px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    /* Start screen */
+    .quiz-start {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      text-align: center;
+      padding: 60px 0;
+    }
+
+    .quiz-start-icon {
+      font-size: 56px;
+      animation: floatIcon 3s ease-in-out infinite;
+    }
+    @keyframes floatIcon {
+      0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}
+    }
+
+    .quiz-start h2 {
+      font-family: 'Space Mono', monospace;
+      font-size: 28px;
+      color: var(--accent);
+      letter-spacing: 2px;
+    }
+
+    .quiz-start p {
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.7;
+      max-width: 480px;
+    }
+
+    .quiz-info-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      width: 100%;
+      max-width: 480px;
+    }
+
+    .quiz-info-card {
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+    }
+    .quiz-info-card .val {
+      font-family: 'Space Mono', monospace;
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .quiz-info-card .lbl {
+      font-size: 10px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .quiz-start-btn {
+      background: var(--accent);
+      border: none;
+      border-radius: 12px;
+      padding: 14px 40px;
+      font-family: 'Space Mono', monospace;
+      font-size: 14px;
+      font-weight: 700;
+      color: #0a0a0f;
+      cursor: pointer;
+      letter-spacing: 2px;
+      transition: background 0.2s, transform 0.1s, box-shadow 0.2s;
+      box-shadow: 0 0 30px rgba(167,139,250,0.2);
+    }
+    .quiz-start-btn:hover {
+      background: #c4b5fd;
+      box-shadow: 0 0 40px rgba(167,139,250,0.35);
+      transform: translateY(-1px);
+    }
+    .quiz-start-btn:disabled {
+      background: rgba(167,139,250,0.3);
+      color: rgba(255,255,255,0.3);
+      cursor: default;
+      box-shadow: none;
+    }
+
+    .no-words-msg {
+      background: rgba(251,191,36,0.08);
+      border: 0.5px solid rgba(251,191,36,0.2);
+      border-radius: 12px;
+      padding: 16px 20px;
+      font-size: 13px;
+      color: #fbbf24;
+      text-align: center;
+      line-height: 1.6;
+    }
+
+    /* Progress bar */
+    .quiz-progress-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .quiz-progress-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .quiz-progress-label {
+      font-size: 11px;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .quiz-score-live {
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      color: var(--accent);
+    }
+    .quiz-bar-track {
+      height: 4px;
+      background: rgba(255,255,255,0.07);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .quiz-bar-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 2px;
+      transition: width 0.4s ease;
+    }
+
+    /* Question card */
+    .q-card {
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: 20px;
+      padding: 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      animation: fadeUp 0.3s ease;
+    }
+
+    .q-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .q-num {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: var(--dim);
+    }
+    .q-cat-tag {
+      font-size: 10px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      padding: 3px 10px;
+      border-radius: 20px;
+    }
+    .q-type-badge {
+      font-size: 9px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 4px;
+      background: rgba(74,222,128,0.1);
+      color: #4ade80;
+      border: 0.5px solid rgba(74,222,128,0.2);
+    }
+    .q-type-badge.new-word {
+      background: rgba(251,191,36,0.1);
+      color: #fbbf24;
+      border-color: rgba(251,191,36,0.2);
+    }
+
+    .q-text {
+      font-size: 16px;
+      line-height: 1.7;
+      color: var(--text);
+    }
+    .q-word-highlight {
+      font-family: 'Space Mono', monospace;
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .q-options {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .q-option {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      padding: 14px 18px;
+      background: rgba(255,255,255,0.03);
+      border: 0.5px solid var(--border);
+      border-radius: 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-align: left;
+    }
+    .q-option:hover:not(.disabled) {
+      border-color: var(--accent-border);
+      background: var(--accent-dim);
+    }
+    .q-option.selected { border-color: var(--accent-border); background: var(--accent-dim); }
+    .q-option.correct {
+      border-color: rgba(74,222,128,0.5);
+      background: rgba(74,222,128,0.08);
+    }
+    .q-option.wrong {
+      border-color: rgba(248,113,113,0.5);
+      background: rgba(248,113,113,0.08);
+    }
+    .q-option.disabled { cursor: default; }
+
+    .q-opt-letter {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--dim);
+      width: 20px;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .q-opt-text {
+      font-size: 14px;
+      line-height: 1.6;
+      color: rgba(255,255,255,0.75);
+    }
+
+    .q-feedback {
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      line-height: 1.6;
+      display: none;
+    }
+    .q-feedback.show { display: block; animation: fadeUp 0.2s ease; }
+    .q-feedback.correct-fb {
+      background: rgba(74,222,128,0.08);
+      border: 0.5px solid rgba(74,222,128,0.2);
+      color: #4ade80;
+    }
+    .q-feedback.wrong-fb {
+      background: rgba(248,113,113,0.08);
+      border: 0.5px solid rgba(248,113,113,0.2);
+      color: #f87171;
+    }
+
+    .q-next-btn {
+      align-self: flex-end;
+      background: var(--accent);
+      border: none;
+      border-radius: 10px;
+      padding: 12px 28px;
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: #0a0a0f;
+      cursor: pointer;
+      letter-spacing: 1px;
+      transition: background 0.2s, transform 0.1s;
+      display: none;
+    }
+    .q-next-btn.show { display: block; animation: fadeUp 0.2s ease; }
+    .q-next-btn:hover { background: #c4b5fd; }
+
+    /* Loading quiz */
+    .quiz-loading {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      padding: 60px 0;
+    }
+    .quiz-loading-text {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    /* Results */
+    .quiz-results {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+      padding: 20px 0 40px;
+      text-align: center;
+      animation: fadeUp 0.4s ease;
+    }
+
+    .result-score-ring {
+      position: relative;
+      width: 140px;
+      height: 140px;
+    }
+    .result-score-ring svg { transform: rotate(-90deg); }
+    .ring-bg { fill: none; stroke: rgba(255,255,255,0.07); stroke-width: 8; }
+    .ring-fill {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 8;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 1s ease;
+    }
+    .ring-text {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .ring-score-val {
+      font-family: 'Space Mono', monospace;
+      font-size: 32px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .ring-score-lbl {
+      font-size: 10px;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .result-grade {
+      font-family: 'Space Mono', monospace;
+      font-size: 20px;
+      letter-spacing: 3px;
+    }
+
+    .result-breakdown {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      width: 100%;
+      max-width: 400px;
+    }
+    .rb-card {
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .rb-val {
+      font-family: 'Space Mono', monospace;
+      font-size: 20px;
+      font-weight: 700;
+    }
+    .rb-lbl {
+      font-size: 10px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .result-cats {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 100%;
+      max-width: 480px;
+    }
+    .result-cats-title {
+      font-size: 10px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--muted);
+      text-align: left;
+    }
+    .result-cat-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: 10px;
+    }
+    .rc-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .rc-name { flex: 1; font-size: 13px; }
+    .rc-score {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .result-actions {
+      display: flex;
+      gap: 12px;
+    }
+
+    .btn-retry {
+      background: var(--accent);
+      border: none;
+      border-radius: 10px;
+      padding: 12px 28px;
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: #0a0a0f;
+      cursor: pointer;
+      letter-spacing: 1px;
+      transition: background 0.2s;
+    }
+    .btn-retry:hover { background: #c4b5fd; }
+
+    .btn-back {
+      background: transparent;
+      border: 0.5px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 28px;
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      color: var(--muted);
+      cursor: pointer;
+      letter-spacing: 1px;
+      transition: all 0.2s;
+    }
+    .btn-back:hover { border-color: var(--border-hover); color: var(--text); }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 768px) {
+      header { padding: 16px 20px; }
+      .main { grid-template-columns: 1fr; }
+      .left-panel { padding: 24px 20px; border-right: none; border-bottom: 0.5px solid var(--border); }
+      .right-panel { padding: 24px 20px; }
+      footer { padding: 14px 20px; flex-direction: column; gap: 6px; text-align: center; }
+      .quiz-container { padding: 24px 16px; }
+      .q-card { padding: 20px; }
+      .quiz-info-grid { grid-template-columns: 1fr 1fr 1fr; }
+      .result-breakdown { grid-template-columns: 1fr 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════════════════════
+     DICTIONARY PAGE
+══════════════════════════════ -->
+<div id="pageDictionary" class="page active">
+
+  <header>
+    <div class="logo" onclick="showPage('dictionary')">
+      <img src="lexiflow_logo.gif" alt="LexiFlow"
+           onerror="this.style.display='none'; document.getElementById('logoFallback').style.display='flex'">
+      <div class="logo-fallback" id="logoFallback" style="display:none">LEXI<span>FLOW</span></div>
+    </div>
+    <div class="header-right">
+      <div class="ai-badge">LIVE DEMO </div>
+      <button class="quiz-nav-btn" onclick="showPage('quiz')">🧠 Quiz</button>
+    </div>
+  </header>
+
+  <div class="main">
+
+    <div class="left-panel">
+
+      <div>
+        <div class="panel-label">Search a word</div>
+        <div class="search-row">
+          <input class="search-input" id="searchInput" type="text" placeholder="Type any English word..." autocomplete="off" />
+          <button class="search-btn" id="searchBtn" onclick="doSearch()">Search →</button>
+        </div>
+      </div>
+
+      <div class="def-card" id="defCard">
+        <div class="word-title placeholder" id="wordTitle">— — —</div>
+        <div class="def-body" id="defBody" style="color:var(--dim)">Search for any word to see its definition, part of speech, and usage example.</div>
+        <div id="defExampleWrap" style="display:none">
+          <div class="def-example" id="defExample"></div>
+        </div>
+        <div class="def-footer" id="defFooter" style="display:none">
+          <div class="cat-pill" id="catPill">
+            <div class="cat-dot" id="catDot"></div>
+            <span id="catName"></span>
+            <span class="new-badge" id="newBadge" style="display:none">NEW</span>
+          </div>
+        
+        </div>
+      </div>
+
+      <div>
+        <div class="panel-label">Recent searches</div>
+        <div class="chips-wrap" id="chipsWrap">
+          <div class="chip" onclick="searchChip('serendipity')">serendipity</div>
+          <div class="chip" onclick="searchChip('algorithm')">algorithm</div>
+          <div class="chip" onclick="searchChip('sushi')">sushi</div>
+          <div class="chip" onclick="searchChip('photosynthesis')">photosynthesis</div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="right-panel">
+
+      <div>
+        <div class="panel-label">Your interest profile</div>
+        <div class="ranking-list" id="rankingList"></div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-label">Words searched</div>
+          <div class="stat-value" id="statWords">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Categories found</div>
+          <div class="stat-value" id="statCats">0</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <footer>
+    <div class="footer-text">© 2026 LexiFlow. All rights reserved.</div>
+  </footer>
+
+</div>
+
+
+<!-- ══════════════════════════════
+     QUIZ PAGE
+══════════════════════════════ -->
+<div id="pageQuiz" class="page quiz-page">
+
+  <header>
+    <div class="logo" onclick="showPage('dictionary')">
+      <img src="lexiflow_logo.gif" alt="LexiFlow"
+           onerror="this.style.display='none'; document.getElementById('logoFallbackQ').style.display='flex'">
+      <div class="logo-fallback" id="logoFallbackQ" style="display:none">LEXI<span>FLOW</span></div>
+    </div>
+    <div class="header-right">
+      <div class="ai-badge">🧠 Quiz Mode</div>
+      <button class="quiz-nav-btn" onclick="showPage('dictionary')">← Dictionary</button>
+    </div>
+  </header>
+
+  <div class="quiz-container" id="quizContainer">
+    <!-- Content injected by JS -->
+  </div>
+
+  <footer>
+    <div class="footer-text"><span class="live-dot"></span>LexiFlow Quiz — Test your vocabulary</div>
+    <div class="footer-text">Questions tailored to your interests</div>
+  </footer>
+
+</div>
+
+
+<script>
+// ══════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════
+let categories = []; // { name, icon, color, score, isNew }
+let history = [];    // unique lowercase words searched
+let wordData = {};   // { word: { definition, partOfSpeech, category } }
+let totalWords = 0;
+
+const DEFAULT_ICONS   = ['◈','⬡','○','◇','□','◎','△','◻','⬢','◉'];
+const DEFAULT_COLORS  = [
+  '#a78bfa','#34d399','#fb923c','#4ade80',
+  '#f472b6','#818cf8','#fbbf24','#38bdf8',
+  '#f87171','#a3e635'
+];
+
+// Quiz state
+let quizQuestions = [];
+let quizIndex = 0;
+let quizScore = 0;
+let quizAnswered = false;
+let quizCatStats = {}; // { catName: { correct, total } }
+
+// ══════════════════════════════════════════
+//  PAGE NAVIGATION
+// ══════════════════════════════════════════
+function showPage(page) {
+  document.getElementById('pageDictionary').classList.toggle('active', page === 'dictionary');
+  document.getElementById('pageQuiz').classList.toggle('active', page === 'quiz');
+  if (page === 'quiz') renderQuizStart();
+}
+
+// ══════════════════════════════════════════
+//  DICTIONARY API
+// ══════════════════════════════════════════
+async function fetchDefinition(word) {
+  const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word)}`);
+  if (!res.ok) throw new Error('Word not found');
+  const data = await res.json();
+  const entry   = data[0];
+  const meaning = entry.meanings[0];
+  const defObj  = meaning.definitions[0];
+  return {
+    word: entry.word,
+    partOfSpeech: meaning.partOfSpeech,
+    definition: defObj.definition,
+    example: defObj.example || null
+  };
+}
+
+// ══════════════════════════════════════════
+//  CLAUDE AI — CATEGORY DETECTION
+//  Improved prompt for better accuracy
+// ══════════════════════════════════════════
+async function detectCategory(word, definition) {
+  try {
+    const prompt = `You are a word classifier. Given a word and its definition, assign it to the MOST ACCURATE category.
+
+Word: "${word}"
+Definition: "${definition}"
+
+Rules:
+- Pick the category that best matches the MEANING and DOMAIN of the word
+- For food items (sushi, pizza, ramen, etc.) → ALWAYS use "Food"
+- For living creatures → use "Animals" only if the word IS an animal/creature
+- For plants/flowers/trees → use "Nature" or "Biology"
+- For body/health/disease → use "Medicine"
+- For computing/software/internet → use "Technology"
+- For music/instruments → use "Music"
+- For sports/games/athletes → use "Sports"
+- For art/painting/sculpture → use "Art"
+- For science/physics/chemistry → use "Science"
+- For math/numbers/geometry → use "Mathematics"
+- For history/ancient/war → use "History"
+- For psychology/behavior/mind → use "Psychology"
+- For law/legal/court → use "Law"
+- For language/grammar/linguistics → use "Language"
+- For philosophy/ethics/logic → use "Philosophy"
+- For religion/spiritual/faith → use "Religion"
+- For geography/country/city → use "Geography"
+- For business/economy/finance → use "Business"
+- For society/culture/social → use "Society"
+- If none fit, invent a precise 1-2 word category
+
+Respond with ONLY the category name. No punctuation, no explanation, no extra text.`;
+
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-20250514",
+        max_tokens: 20,
+        messages: [{ role: "user", content: prompt }]
+      })
+    });
+
+    const data = await response.json();
+    const cat = data.content?.[0]?.text?.trim().replace(/[^a-zA-Z\s]/g, '').trim();
+    return cat || fallbackCategory(word, definition);
+  } catch {
+    return fallbackCategory(word, definition);
+  }
+}
+
+function fallbackCategory(word, definition) {
+  const def = definition.toLowerCase();
+  const w   = word.toLowerCase();
+
+  // Food first (broad check)
+  const foodWords = ['sushi','pizza','ramen','pasta','burger','taco','bread','rice','meat','fish','cake',
+                     'soup','salad','cheese','milk','egg','fruit','vegetable','noodle','curry','stew',
+                     'sandwich','cookie','chocolate','coffee','tea','juice','beer','wine','sauce'];
+  if (foodWords.some(f => w.includes(f))) return 'Food';
+  if (def.includes('food') || def.includes('eaten') || def.includes('cooked') || def.includes('dish') ||
+      def.includes('cuisine') || def.includes('ingredient') || def.includes('flavour') || def.includes('flavor') ||
+      def.includes('meal') || def.includes('recipe') || def.includes('baked') || def.includes('fried') ||
+      def.includes('boiled') || def.includes('prepared') && (def.includes('eat') || def.includes('cook'))) return 'Food';
+
+  if (def.includes('computer') || def.includes('software') || def.includes('digital') ||
+      def.includes('algorithm') || def.includes('data') || def.includes('internet')) return 'Technology';
+  if (def.includes('animal') || def.includes('mammal') || def.includes('bird') ||
+      def.includes('reptile') || def.includes('insect') || def.includes('species') && def.includes('creature')) return 'Animals';
+  if (def.includes('plant') || def.includes('tree') || def.includes('flower') || def.includes('forest')) return 'Nature';
+  if (def.includes('disease') || def.includes('medical') || def.includes('health') || def.includes('treatment')) return 'Medicine';
+  if (def.includes('math') || def.includes('number') || def.includes('equation') || def.includes('calcul')) return 'Mathematics';
+  if (def.includes('sport') || def.includes('athlete') || def.includes('game') && def.includes('play')) return 'Sports';
+  if (def.includes('music') || def.includes('melody') || def.includes('instrument') || def.includes('song')) return 'Music';
+  if (def.includes('art') || def.includes('paint') || def.includes('sculpt') || def.includes('drawing')) return 'Art';
+  return 'General';
+}
+
+// ══════════════════════════════════════════
+//  CATEGORY MANAGEMENT
+// ══════════════════════════════════════════
+function getOrCreateCategory(name) {
+  let cat = categories.find(c => c.name.toLowerCase() === name.toLowerCase());
+  if (cat) return { cat, isNew: false };
+
+  const idx = categories.length % DEFAULT_COLORS.length;
+  cat = {
+    name,
+    icon: DEFAULT_ICONS[idx % DEFAULT_ICONS.length],
+    color: DEFAULT_COLORS[idx],
+    score: 0,
+    isNew: true
+  };
+  categories.push(cat);
+  return { cat, isNew: true };
+}
+
+// ══════════════════════════════════════════
+//  RANKING RENDER
+// ══════════════════════════════════════════
+function renderRanking() {
+  const sorted = [...categories].sort((a, b) => b.score - a.score);
+  const max    = Math.max(...categories.map(c => c.score), 1);
+  const list   = document.getElementById('rankingList');
+
+  if (categories.length === 0) {
+    list.innerHTML = `<div style="font-size:13px;color:var(--dim);padding:20px 0;text-align:center">Search words to build your profile</div>`;
+    return;
+  }
+
+  list.innerHTML = '';
+  sorted.forEach((cat, i) => {
+    const isTop = i === 0 && cat.score > 0;
+    const pct   = Math.round((cat.score / max) * 100);
+    const row   = document.createElement('div');
+    row.className = 'rank-row' + (isTop ? ' top' : '') + (cat.isNew ? ' new-cat' : '');
+    row.innerHTML = `
+      <div class="rank-num ${isTop ? 'gold' : ''}">${i + 1}</div>
+      <div class="rank-icon">${cat.icon}</div>
+      <div class="rank-name">${cat.name}</div>
+      <div class="rank-bar-wrap">
+        <div class="rank-bar" style="width:${pct}%;background:${cat.color}"></div>
+      </div>
+      <div class="rank-score ${cat.score > 0 ? 'has-score' : ''}">${cat.score}</div>
+    `;
+    list.appendChild(row);
+    if (cat.isNew) setTimeout(() => { cat.isNew = false; }, 600);
+  });
+
+  document.getElementById('statCats').textContent = categories.length;
+}
+
+// ══════════════════════════════════════════
+//  SEARCH — with duplicate guard
+// ══════════════════════════════════════════
+async function doSearch() {
+  const input = document.getElementById('searchInput');
+  const word  = input.value.trim();
+  if (!word) return;
+
+  const btn = document.getElementById('searchBtn');
+  btn.disabled = true;
+  btn.textContent = '...';
+
+  const defCard = document.getElementById('defCard');
+  defCard.classList.remove('loaded');
+  document.getElementById('wordTitle').className = 'word-title';
+  document.getElementById('wordTitle').textContent = word;
+  document.getElementById('defBody').innerHTML = `
+    <div class="thinking-dots"><span></span><span></span><span></span></div>
+    <span style="font-size:12px;color:var(--dim)">Looking up definition...</span>
+  `;
+  document.getElementById('defExampleWrap').style.display = 'none';
+  document.getElementById('defFooter').style.display = 'none';
+
+  try {
+    const result = await fetchDefinition(word);
+    const lower  = result.word.toLowerCase();
+
+    // Check if already in history (duplicate)
+    const isDuplicate = history.includes(lower);
+
+    document.querySelector('#defBody span').textContent = 'Classifying with AI...';
+    const catName = await detectCategory(result.word, result.definition);
+
+    // Update definition card
+    document.getElementById('wordTitle').textContent = result.word;
+    const posHtml = result.partOfSpeech
+      ? `<span class="pos-tag">${result.partOfSpeech}</span>` : '';
+    document.getElementById('defBody').innerHTML = posHtml + result.definition;
+
+    if (result.example) {
+      document.getElementById('defExample').textContent = '"' + result.example + '"';
+      document.getElementById('defExampleWrap').style.display = 'block';
+    } else {
+      document.getElementById('defExampleWrap').style.display = 'none';
+    }
+
+    const { cat, isNew } = getOrCreateCategory(catName);
+
+    // Only increment category score for NEW unique words
+    if (!isDuplicate) {
+      cat.score++;
+      totalWords++;
+      document.getElementById('statWords').textContent = totalWords;
+
+      // Save word data for quiz
+      wordData[lower] = {
+        word: result.word,
+        definition: result.definition,
+        partOfSpeech: result.partOfSpeech,
+        example: result.example,
+        category: catName
+      };
+
+      addToHistory(result.word);
+    }
+
+    document.getElementById('catDot').style.background       = cat.color;
+    document.getElementById('catName').textContent           = cat.name;
+    document.getElementById('catPill').style.background      = cat.color + '18';
+    document.getElementById('catPill').style.color           = cat.color;
+    document.getElementById('newBadge').style.display        = isNew ? 'inline' : 'none';
+    document.getElementById('defFooter').style.display       = 'flex';
+
+    defCard.classList.add('loaded', 'fade-in');
+    setTimeout(() => defCard.classList.remove('fade-in'), 400);
+
+    renderRanking();
+
+  } catch (err) {
+    document.getElementById('defBody').innerHTML =
+      `<span style="color:#f87171;font-size:13px">❌ ${err.message === 'Word not found' ? 'Word not found in dictionary.' : 'Error: ' + err.message}</span>`;
+    document.getElementById('defFooter').style.display = 'none';
+  }
+
+  btn.disabled = false;
+  btn.textContent = 'Search →';
+}
+
+// ══════════════════════════════════════════
+//  HISTORY
+// ══════════════════════════════════════════
+function addToHistory(word) {
+  const lower = word.toLowerCase();
+  if (history.includes(lower)) return;
+  history.unshift(lower);
+  if (history.length > 12) history.pop();
+  const wrap = document.getElementById('chipsWrap');
+  wrap.innerHTML = history.map(w =>
+    `<div class="chip" onclick="searchChip('${w.replace(/'/g, "\\'")}')">${w}</div>`
+  ).join('');
+}
+
+function searchChip(word) {
+  document.getElementById('searchInput').value = word;
+  doSearch();
+}
+
+// ══════════════════════════════════════════
+//  KEYBOARD
+// ══════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('searchInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') doSearch();
+  });
+});
+
+renderRanking();
+
+// ══════════════════════════════════════════
+//  QUIZ — RENDER START SCREEN
+// ══════════════════════════════════════════
+function renderQuizStart() {
+  const container = document.getElementById('quizContainer');
+  const wordCount = history.length;
+  const catCount  = categories.length;
+
+  let canStart = wordCount >= 2;
+
+  container.innerHTML = `
+    <div class="quiz-start">
+      <div class="quiz-start-icon">🧠</div>
+      <h2>VOCABULARY QUIZ</h2>
+      <p>Test your knowledge based on your personal interest profile. Questions are tailored to the categories you explore most — mixing words you've searched with new vocabulary.</p>
+
+      <div class="quiz-info-grid">
+        <div class="quiz-info-card">
+          <div class="val">10</div>
+          <div class="lbl">Questions</div>
+        </div>
+        <div class="quiz-info-card">
+          <div class="val">100</div>
+          <div class="lbl">Max Score</div>
+        </div>
+        <div class="quiz-info-card">
+          <div class="val">${catCount}</div>
+          <div class="lbl">Categories</div>
+        </div>
+      </div>
+
+      ${!canStart ? `
+        <div class="no-words-msg">
+          ⚠️ Search at least <strong>2 words</strong> in the dictionary first.<br>
+          Your quiz will be personalized based on your interests!
+        </div>
+      ` : ''}
+
+      <button class="quiz-start-btn" ${!canStart ? 'disabled' : ''} onclick="startQuiz()">
+        START QUIZ →
+      </button>
+    </div>
+  `;
+}
+
+// ══════════════════════════════════════════
+//  QUIZ — GENERATION
+// ══════════════════════════════════════════
+
+// Word banks per category for "new word" questions
+const CATEGORY_WORD_BANKS = {
+  "Food": [
+    { word: "umami", def: "A savory taste that is one of the five basic tastes, found in foods like meat and cheese." },
+    { word: "blanch", def: "To briefly boil vegetables then plunge them into cold water to preserve color and texture." },
+    { word: "brioche", def: "A rich French bread made with butter and eggs, having a light, fluffy texture." },
+    { word: "caramelise", def: "To heat sugar until it melts and turns brown, creating a sweet, rich flavor." },
+    { word: "julienne", def: "To cut food into thin, matchstick-sized strips, typically used for vegetables." },
+    { word: "roux", def: "A mixture of flour and fat cooked together as a base for sauces." },
+    { word: "tartare", def: "A dish of finely chopped raw meat or fish, typically seasoned and served cold." },
+    { word: "infuse", def: "To steep an ingredient in liquid to extract its flavor, as in making tea." },
+  ],
+  "Technology": [
+    { word: "latency", def: "The delay between a user's action and a web application's response." },
+    { word: "recursion", def: "A programming technique where a function calls itself to solve a problem." },
+    { word: "bandwidth", def: "The maximum rate of data transfer across a given path in a network." },
+    { word: "compiler", def: "A program that translates source code into machine-readable executable code." },
+    { word: "cache", def: "A hardware or software component that stores data to serve future requests faster." },
+    { word: "heuristic", def: "A problem-solving approach that employs a practical method not guaranteed to be optimal." },
+    { word: "iterate", def: "To repeat a process, especially in programming, executing a set of instructions repeatedly." },
+    { word: "protocol", def: "A set of rules governing the exchange or transmission of data between devices." },
+  ],
+  "Science": [
+    { word: "osmosis", def: "The movement of water molecules through a selectively permeable membrane." },
+    { word: "catalyst", def: "A substance that increases the rate of a chemical reaction without being consumed." },
+    { word: "entropy", def: "A measure of the disorder or randomness in a thermodynamic system." },
+    { word: "isotope", def: "Variants of a chemical element that differ in neutron number and mass." },
+    { word: "diffusion", def: "The movement of molecules from an area of high concentration to low concentration." },
+    { word: "inertia", def: "The resistance of any physical object to changes in its velocity." },
+    { word: "mitosis", def: "A type of cell division resulting in two cells with the same genetic content." },
+    { word: "oxidation", def: "A chemical reaction where a substance loses electrons or gains oxygen." },
+  ],
+  "Nature": [
+    { word: "deciduous", def: "Describing trees or shrubs that shed their leaves seasonally." },
+    { word: "estuary", def: "The tidal mouth of a river where it meets the sea." },
+    { word: "sediment", def: "Material that settles to the bottom of a liquid, especially geological deposits." },
+    { word: "canopy", def: "The uppermost layer of a forest formed by the crowns of the tallest trees." },
+    { word: "tundra", def: "A vast, flat, treeless Arctic region where the subsoil is permanently frozen." },
+    { word: "alluvial", def: "Relating to sediment deposited by flowing water, especially river floods." },
+    { word: "dormant", def: "A state of minimal activity in an organism, such as a plant in winter." },
+    { word: "erosion", def: "The gradual destruction and removal of rock or soil by natural forces." },
+  ],
+  "Medicine": [
+    { word: "benign", def: "Not harmful in effect; in medicine, not cancerous or dangerous." },
+    { word: "prognosis", def: "The likely course and outcome of a disease or medical condition." },
+    { word: "pathogen", def: "A bacterium, virus, or microorganism that can cause disease." },
+    { word: "chronic", def: "Persisting for a long time or recurring frequently, said of a medical condition." },
+    { word: "suture", def: "A stitch or row of stitches holding together the edges of a wound." },
+    { word: "triage", def: "The process of sorting patients based on urgency of their condition." },
+    { word: "acute", def: "Describing a disease or condition of sudden onset, typically brief and severe." },
+    { word: "placebo", def: "A harmless substance given to a patient for psychological benefit or as a control." },
+  ],
+  "Mathematics": [
+    { word: "asymptote", def: "A line that a curve approaches but never touches as it extends to infinity." },
+    { word: "coefficient", def: "A numerical factor in a term of an algebraic expression." },
+    { word: "derivative", def: "A measure of how a function changes as its input changes." },
+    { word: "integer", def: "A whole number, either positive, negative, or zero." },
+    { word: "denominator", def: "The number below the line in a fraction representing the total parts." },
+    { word: "hypotenuse", def: "The longest side of a right-angled triangle, opposite the right angle." },
+    { word: "parabola", def: "A symmetrical open plane curve formed by the intersection of a cone and a plane." },
+    { word: "theorem", def: "A general proposition provable by a chain of reasoning in mathematics." },
+  ],
+  "Sports": [
+    { word: "offside", def: "A rule infraction in various sports where a player is in an illegal position." },
+    { word: "handicap", def: "A scoring system that allows competitors of different abilities to compete fairly." },
+    { word: "deuce", def: "A tie score in tennis when both players have 40 points." },
+    { word: "stamina", def: "The ability to sustain prolonged physical or mental effort during exercise." },
+    { word: "podium", def: "A raised platform on which winners of a competition receive their awards." },
+    { word: "foul", def: "An unfair or illegal action committed by a player during a game." },
+    { word: "drill", def: "A training exercise repeated many times to improve a specific skill." },
+    { word: "pivot", def: "A move where a player rotates on one foot to change direction." },
+  ],
+  "Art": [
+    { word: "palette", def: "A flat board on which an artist mixes colors; also the range of colors used." },
+    { word: "chiaroscuro", def: "The use of strong contrasts between light and dark in visual art." },
+    { word: "impasto", def: "A technique of applying paint thickly so that brush strokes are clearly visible." },
+    { word: "mosaic", def: "A picture or pattern made by arranging small pieces of colored material." },
+    { word: "fresco", def: "A technique of painting on freshly laid, moist plaster on a wall or ceiling." },
+    { word: "motif", def: "A distinctive recurring element or theme in an artistic or literary work." },
+    { word: "surreal", def: "Having the qualities of surrealism; bizarre or dreamlike." },
+    { word: "hue", def: "A color or shade, or the attribute of color by which red, yellow, etc. are distinguished." },
+  ],
+  "Music": [
+    { word: "tempo", def: "The speed or pace at which a musical composition is performed." },
+    { word: "chord", def: "A group of notes played simultaneously to form a harmonic sound." },
+    { word: "cadence", def: "A sequence of notes or chords that brings a musical phrase to a close." },
+    { word: "timbre", def: "The characteristic quality of a musical sound distinct from pitch and loudness." },
+    { word: "crescendo", def: "A gradual increase in the loudness or intensity of a musical passage." },
+    { word: "staccato", def: "Musical notes performed in a short, detached manner." },
+    { word: "syncopation", def: "A rhythmic technique where emphasis is placed on weak beats or off-beats." },
+    { word: "harmony", def: "The combination of simultaneously sounded musical notes to produce chords." },
+  ],
+  "Animals": [
+    { word: "nocturnal", def: "Active at night; describing animals that sleep during the day." },
+    { word: "migratory", def: "Describing animals that move from one region to another seasonally." },
+    { word: "predator", def: "An animal that naturally preys on others for food." },
+    { word: "hibernate", def: "To spend winter in a dormant state, surviving on stored energy." },
+    { word: "camouflage", def: "The natural coloring or form enabling an animal to blend into its environment." },
+    { word: "venom", def: "A poisonous substance secreted by animals such as snakes or spiders." },
+    { word: "carnivore", def: "An animal that feeds primarily on the flesh of other animals." },
+    { word: "spawn", def: "To deposit eggs in water; the eggs and larvae of fish or amphibians." },
+  ],
+  "History": [
+    { word: "feudal", def: "Relating to a social system where land was exchanged for loyalty and military service." },
+    { word: "renaissance", def: "A period of revival in art, literature, and learning in 14th-17th century Europe." },
+    { word: "colonialism", def: "The practice of acquiring political control over another country and exploiting it." },
+    { word: "dynasty", def: "A line of hereditary rulers of a country." },
+    { word: "antiquity", def: "The ancient past, especially before the Middle Ages." },
+    { word: "siege", def: "A military operation surrounding a place to compel its surrender." },
+    { word: "chronicle", def: "A factual written account of events in the order they occurred." },
+    { word: "monarch", def: "A sovereign head of state, especially a king, queen, or emperor." },
+  ],
+  "Language": [
+    { word: "etymology", def: "The study of the origin and historical development of words." },
+    { word: "syntax", def: "The arrangement of words and phrases to create well-formed sentences." },
+    { word: "phoneme", def: "Any of the perceptually distinct units of sound in a language." },
+    { word: "dialect", def: "A particular form of a language peculiar to a region or social group." },
+    { word: "metaphor", def: "A figure of speech in which a word is applied to something it doesn't literally denote." },
+    { word: "lexicon", def: "The vocabulary of a person, language, or branch of knowledge." },
+    { word: "palindrome", def: "A word or phrase that reads the same backward as forward." },
+    { word: "homonym", def: "Each of two or more words with the same spelling but different meanings." },
+  ],
+  "Psychology": [
+    { word: "cognition", def: "The mental action or process of acquiring knowledge through experience and thought." },
+    { word: "empathy", def: "The ability to understand and share the feelings of another person." },
+    { word: "bias", def: "A prejudice in favor of or against something, often in an unfair way." },
+    { word: "resilience", def: "The capacity to recover quickly from difficulties or adversity." },
+    { word: "inhibition", def: "A feeling that prevents one from behaving naturally or expressing themselves freely." },
+    { word: "motive", def: "A reason for doing something, especially one that is hidden or not obvious." },
+    { word: "trauma", def: "A deeply distressing or disturbing experience and its psychological impact." },
+    { word: "subconscious", def: "The part of the mind which operates below the level of conscious awareness." },
+  ],
+  "Philosophy": [
+    { word: "empiricism", def: "The theory that knowledge comes primarily from sensory experience." },
+    { word: "nihilism", def: "The rejection of all religious and moral principles, seeing life as meaningless." },
+    { word: "dialectic", def: "The art of investigating or discussing the truth of opinions through logical arguments." },
+    { word: "axiom", def: "A statement or proposition regarded as established and accepted as true." },
+    { word: "paradox", def: "A statement that contradicts itself but may nonetheless be true." },
+    { word: "stoicism", def: "The endurance of pain or hardship without complaint; an ancient Greek philosophy." },
+    { word: "ontology", def: "The branch of philosophy concerned with the nature of being and existence." },
+    { word: "epistemology", def: "The branch of philosophy concerned with the theory of knowledge." },
+  ],
+  "Geography": [
+    { word: "archipelago", def: "A group of islands clustered together in a sea." },
+    { word: "plateau", def: "An area of relatively level high ground, a tableland." },
+    { word: "meridian", def: "A circle of constant longitude passing through a given place on the Earth's surface." },
+    { word: "delta", def: "A triangular area of sediment deposited at the mouth of a river." },
+    { word: "fjord", def: "A long, narrow, deep inlet of the sea between high cliffs." },
+    { word: "strait", def: "A narrow passage of water connecting two seas or large bodies of water." },
+    { word: "hemisphere", def: "A half of the earth, usually as divided into northern and southern halves." },
+    { word: "longitude", def: "The angular distance measured east or west from the prime meridian." },
+  ],
+  "Business": [
+    { word: "dividend", def: "A sum of money paid regularly by a company to its shareholders out of profits." },
+    { word: "liability", def: "A legal responsibility; in accounting, a company's debts or financial obligations." },
+    { word: "equity", def: "The value of shares issued by a company; ownership interest." },
+    { word: "liquidity", def: "The availability of liquid assets to a market or company; ease of converting to cash." },
+    { word: "revenue", def: "Income generated from normal business operations before expenses are deducted." },
+    { word: "merger", def: "The combination of two companies into one new legal entity." },
+    { word: "portfolio", def: "A range of investments held by a person or organization." },
+    { word: "amortize", def: "To gradually reduce a debt through regular payments over time." },
+  ],
+  "General": [
+    { word: "ambiguous", def: "Open to more than one interpretation; not having one obvious meaning." },
+    { word: "eloquent", def: "Fluent or persuasive in speaking or writing." },
+    { word: "pragmatic", def: "Dealing with things sensibly and realistically in a practical way." },
+    { word: "nuance", def: "A subtle difference in meaning, expression, or response." },
+    { word: "verbose", def: "Using more words than needed; wordy." },
+    { word: "lucid", def: "Expressed clearly; easy to understand." },
+    { word: "tenacious", def: "Holding firmly to something; very determined and persistent." },
+    { word: "concise", def: "Giving a lot of information clearly and in a few words; brief but comprehensive." },
+  ]
+};
+
+function getWordBankForCategory(catName) {
+  // Exact match
+  if (CATEGORY_WORD_BANKS[catName]) return CATEGORY_WORD_BANKS[catName];
+  // Partial match
+  const key = Object.keys(CATEGORY_WORD_BANKS).find(k =>
+    k.toLowerCase() === catName.toLowerCase() ||
+    catName.toLowerCase().includes(k.toLowerCase()) ||
+    k.toLowerCase().includes(catName.toLowerCase())
+  );
+  return CATEGORY_WORD_BANKS[key] || CATEGORY_WORD_BANKS["General"];
+}
+
+function shuffleArray(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// Generate distractors for a definition
+function generateDistractors(correctDef, allDefs) {
+  const others = allDefs.filter(d => d !== correctDef);
+  return shuffleArray(others).slice(0, 3);
+}
+
+// Collect all available definitions for distractor pool
+function buildDistractorPool(catName, excludeWord) {
+  const pool = [];
+  // Add from word bank
+  const bank = getWordBankForCategory(catName);
+  bank.forEach(e => { if (e.word !== excludeWord) pool.push(e.def); });
+  // Add from user history
+  Object.values(wordData).forEach(d => {
+    if (d.word !== excludeWord) pool.push(d.definition);
+  });
+  // Add from other category banks for variety
+  if (pool.length < 6) {
+    Object.values(CATEGORY_WORD_BANKS).forEach(bankArr => {
+      bankArr.forEach(e => { if (e.word !== excludeWord && !pool.includes(e.def)) pool.push(e.def); });
+    });
+  }
+  return pool;
+}
+
+async function startQuiz() {
+  const container = document.getElementById('quizContainer');
+  container.innerHTML = `
+    <div class="quiz-loading">
+      <div class="thinking-dots"><span></span><span></span><span></span></div>
+      <div class="quiz-loading-text">Building your personalized quiz...</div>
+    </div>
+  `;
+
+  quizQuestions = [];
+  quizIndex = 0;
+  quizScore = 0;
+  quizCatStats = {};
+
+  // Sort categories by score descending
+  const sortedCats = [...categories].sort((a, b) => b.score - a.score);
+
+  // Build slots: distribute 10 questions proportionally across categories
+  // with guarantee of at least 1 per category (up to 10 total)
+  const TOTAL_Q = 10;
+  let slots = [];
+
+  if (sortedCats.length === 0) {
+    renderQuizStart();
+    return;
+  }
+
+  // Weighted distribution
+  const totalScore = sortedCats.reduce((s, c) => s + c.score, 0) || 1;
+  let assigned = sortedCats.map(c => ({
+    cat: c,
+    count: Math.max(1, Math.round((c.score / totalScore) * TOTAL_Q))
+  }));
+
+  // Normalize to exactly TOTAL_Q
+  let sum = assigned.reduce((s, a) => s + a.count, 0);
+  while (sum > TOTAL_Q) {
+    // Remove from lowest priority last
+    const idx = assigned.reduceRight((maxI, a, i, arr) =>
+      a.count > 1 && a.count > arr[maxI].count ? i : maxI, assigned.length - 1);
+    assigned[idx].count--;
+    sum--;
+  }
+  while (sum < TOTAL_Q) {
+    const idx = 0; // Add to top category
+    assigned[idx].count++;
+    sum++;
+  }
+
+  // Build questions for each slot
+  for (const { cat, count } of assigned) {
+    const catName = cat.name;
+    quizCatStats[catName] = { correct: 0, total: 0 };
+
+    // Words from history in this category
+    const historyWords = Object.values(wordData)
+      .filter(d => d.category.toLowerCase() === catName.toLowerCase());
+
+    // Words from bank not in history
+    const bank = getWordBankForCategory(catName);
+    const historyWordNames = historyWords.map(d => d.word.toLowerCase());
+    const bankNew = bank.filter(e => !historyWordNames.includes(e.word.toLowerCase()));
+
+    // For each slot in this category: alternate history / new
+    for (let i = 0; i < count; i++) {
+      let question = null;
+      const useHistory = historyWords.length > 0 && (i % 2 === 0 || bankNew.length === 0);
+
+      if (useHistory && historyWords.length > 0) {
+        const hw = historyWords[i % historyWords.length];
+        const distractorPool = buildDistractorPool(catName, hw.word);
+        const distractors = generateDistractors(hw.definition, distractorPool);
+        if (distractors.length >= 3) {
+          question = {
+            type: 'history',
+            word: hw.word,
+            definition: hw.definition,
+            category: catName,
+            catColor: cat.color,
+            options: shuffleArray([hw.definition, ...distractors]),
+            correct: hw.definition
+          };
+        }
+      }
+
+      if (!question && bankNew.length > 0) {
+        const nb = bankNew[i % bankNew.length];
+        const distractorPool = buildDistractorPool(catName, nb.word);
+        const distractors = generateDistractors(nb.def, distractorPool);
+        if (distractors.length >= 3) {
+          question = {
+            type: 'new',
+            word: nb.word,
+            definition: nb.def,
+            category: catName,
+            catColor: cat.color,
+            options: shuffleArray([nb.def, ...distractors]),
+            correct: nb.def
+          };
+        }
+      }
+
+      if (!question) {
+        // Fallback: use any bank word
+        const fallback = bank[i % bank.length];
+        const distractorPool = buildDistractorPool(catName, fallback.word);
+        const distractors = generateDistractors(fallback.def, distractorPool);
+        if (distractors.length >= 3) {
+          question = {
+            type: 'new',
+            word: fallback.word,
+            definition: fallback.def,
+            category: catName,
+            catColor: cat.color,
+            options: shuffleArray([fallback.def, ...distractors]),
+            correct: fallback.def
+          };
+        }
+      }
+
+      if (question) {
+        quizCatStats[catName].total++;
+        quizQuestions.push(question);
+      }
+    }
+  }
+
+  quizQuestions = shuffleArray(quizQuestions).slice(0, TOTAL_Q);
+
+  if (quizQuestions.length === 0) {
+    renderQuizStart();
+    return;
+  }
+
+  renderQuestion();
+}
+
+// ══════════════════════════════════════════
+//  QUIZ — RENDER QUESTION
+// ══════════════════════════════════════════
+function renderQuestion() {
+  if (quizIndex >= quizQuestions.length) {
+    renderResults();
+    return;
+  }
+
+  const q = quizQuestions[quizIndex];
+  quizAnswered = false;
+
+  const progress = ((quizIndex) / quizQuestions.length) * 100;
+  const letters = ['A', 'B', 'C', 'D'];
+
+  const container = document.getElementById('quizContainer');
+  container.innerHTML = `
+    <div class="quiz-progress-wrap">
+      <div class="quiz-progress-top">
+        <div class="quiz-progress-label">Question ${quizIndex + 1} of ${quizQuestions.length}</div>
+        <div class="quiz-score-live">Score: ${quizScore} / ${quizIndex * 10}</div>
+      </div>
+      <div class="quiz-bar-track">
+        <div class="quiz-bar-fill" id="qBarFill" style="width:${progress}%"></div>
+      </div>
+    </div>
+
+    <div class="q-card">
+      <div class="q-meta">
+        <div class="q-num">#${quizIndex + 1}</div>
+        <div class="q-cat-tag" style="background:${q.catColor}18;color:${q.catColor};border:0.5px solid ${q.catColor}44">
+          ${q.category}
+        </div>
+        <div class="q-type-badge ${q.type === 'new' ? 'new-word' : ''}">
+          ${q.type === 'history' ? '✓ known' : '★ new'}
+        </div>
+      </div>
+
+      <div class="q-text">
+        What is the meaning of <span class="q-word-highlight">"${q.word}"</span>?
+      </div>
+
+      <div class="q-options" id="qOptions">
+        ${q.options.map((opt, i) => `
+          <button class="q-option" onclick="selectAnswer(${i})" data-index="${i}">
+            <div class="q-opt-letter">${letters[i]}</div>
+            <div class="q-opt-text">${opt}</div>
+          </button>
+        `).join('')}
+      </div>
+
+      <div class="q-feedback" id="qFeedback"></div>
+      <button class="q-next-btn" id="qNextBtn" onclick="nextQuestion()">
+        ${quizIndex + 1 < quizQuestions.length ? 'Next →' : 'See Results →'}
+      </button>
+    </div>
+  `;
+}
+
+function selectAnswer(optIndex) {
+  if (quizAnswered) return;
+  quizAnswered = true;
+
+  const q = quizQuestions[quizIndex];
+  const chosen = q.options[optIndex];
+  const isCorrect = chosen === q.correct;
+
+  const options = document.querySelectorAll('.q-option');
+  options.forEach((btn, i) => {
+    btn.classList.add('disabled');
+    if (q.options[i] === q.correct) btn.classList.add('correct');
+    else if (i === optIndex && !isCorrect) btn.classList.add('wrong');
+  });
+
+  const feedback = document.getElementById('qFeedback');
+  feedback.className = 'q-feedback show ' + (isCorrect ? 'correct-fb' : 'wrong-fb');
+  if (isCorrect) {
+    quizScore += 10;
+    quizCatStats[q.category] = quizCatStats[q.category] || { correct: 0, total: 0 };
+    quizCatStats[q.category].correct++;
+    feedback.innerHTML = `✓ Correct! +10 points`;
+  } else {
+    feedback.innerHTML = `✗ Not quite. The correct answer is: <em>${q.correct}</em>`;
+  }
+
+  document.getElementById('qNextBtn').classList.add('show');
+}
+
+function nextQuestion() {
+  quizIndex++;
+  renderQuestion();
+}
+
+// ══════════════════════════════════════════
+//  QUIZ — RESULTS
+// ══════════════════════════════════════════
+function renderResults() {
+  const total   = quizQuestions.length;
+  const correct = quizScore / 10;
+  const pct     = Math.round((quizScore / (total * 10)) * 100);
+  const circumference = 2 * Math.PI * 54; // r=54
+  const offset  = circumference - (pct / 100) * circumference;
+
+  let grade, gradeColor;
+  if (pct >= 90)      { grade = 'EXCELLENT'; gradeColor = '#4ade80'; }
+  else if (pct >= 70) { grade = 'GREAT JOB'; gradeColor = '#a78bfa'; }
+  else if (pct >= 50) { grade = 'GOOD EFFORT'; gradeColor = '#fbbf24'; }
+  else                { grade = 'KEEP LEARNING'; gradeColor = '#f87171'; }
+
+  // Per-category breakdown
+  const catsWithData = Object.entries(quizCatStats)
+    .filter(([, s]) => s.total > 0)
+    .sort((a, b) => b[1].total - a[1].total);
+
+  const catRows = catsWithData.map(([name, s]) => {
+    const cat   = categories.find(c => c.name.toLowerCase() === name.toLowerCase());
+    const color = cat ? cat.color : '#a78bfa';
+    return `
+      <div class="result-cat-row">
+        <div class="rc-dot" style="background:${color}"></div>
+        <div class="rc-name">${name}</div>
+        <div class="rc-score">${s.correct}/${s.total} correct</div>
+      </div>
+    `;
+  }).join('');
+
+  const container = document.getElementById('quizContainer');
+  container.innerHTML = `
+    <div class="quiz-results">
+
+      <div class="result-score-ring">
+        <svg width="140" height="140" viewBox="0 0 140 140">
+          <circle class="ring-bg" cx="70" cy="70" r="54"/>
+          <circle class="ring-fill" cx="70" cy="70" r="54"
+            stroke-dasharray="${circumference}"
+            stroke-dashoffset="${circumference}"
+            id="ringFill"
+            style="stroke:${gradeColor}"/>
+        </svg>
+        <div class="ring-text">
+          <div class="ring-score-val" style="color:${gradeColor}">${quizScore}</div>
+          <div class="ring-score-lbl">/ ${total * 10}</div>
+        </div>
+      </div>
+
+      <div class="result-grade" style="color:${gradeColor}">${grade}</div>
+
+      <div class="result-breakdown">
+        <div class="rb-card">
+          <div class="rb-val" style="color:#4ade80">${correct}</div>
+          <div class="rb-lbl">Correct</div>
+        </div>
+        <div class="rb-card">
+          <div class="rb-val" style="color:#f87171">${total - correct}</div>
+          <div class="rb-lbl">Wrong</div>
+        </div>
+        <div class="rb-card">
+          <div class="rb-val" style="color:var(--accent)">${pct}%</div>
+          <div class="rb-lbl">Accuracy</div>
+        </div>
+      </div>
+
+      ${catsWithData.length > 0 ? `
+        <div class="result-cats">
+          <div class="result-cats-title">Performance by Category</div>
+          ${catRows}
+        </div>
+      ` : ''}
+
+      <div class="result-actions">
+        <button class="btn-retry" onclick="startQuiz()">↺ Try Again</button>
+        <button class="btn-back" onclick="showPage('dictionary')">← Dictionary</button>
+      </div>
+    </div>
+  `;
+
+  // Animate ring
+  setTimeout(() => {
+    const ring = document.getElementById('ringFill');
+    if (ring) ring.style.strokeDashoffset = offset;
+  }, 100);
+}
+</script>
+</body>
+</html>
