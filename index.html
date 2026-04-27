@@ -1089,7 +1089,7 @@ function fallbackCategory(word, definition) {
   // Food first (broad check)
   const foodWords = ['sushi','pizza','ramen','pasta','burger','taco','bread','rice','meat','fish','cake',
                      'soup','salad','cheese','milk','egg','fruit','vegetable','noodle','curry','stew',
-                     'sandwich','cookie','chocolate','coffee','tea','juice','beer','wine','sauce'];
+                     'sandwich','cookie','chocolate','coffee','tea','juice','beer','wine','sauce' , 'chicken'];
   if (foodWords.some(f => w.includes(f))) return 'Food';
   if (def.includes('food') || def.includes('eaten') || def.includes('cooked') || def.includes('dish') ||
       def.includes('cuisine') || def.includes('ingredient') || def.includes('flavour') || def.includes('flavor') ||
